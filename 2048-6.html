@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2048 經典版 - 一恭06</title>
+    <style>
+        :root {
+            --bg-color: #faf8ef;
+            --grid-bg: #bbada0;
+            --cell-empty: #cdc1b4;
+            --text-dark: #776e65;
+            --text-light: #f9f6f2;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: var(--bg-color);
+            font-family: "Clear Sans", "Helvetica Neue", Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        .game-wrapper {
+            display: flex;
+            gap: 40px;
+            align-items: flex-start;
+            padding: 20px;
+        }
+
+        .canvas-container {
+            position: relative;
+            background: var(--grid-bg);
+            border-radius: 6px;
+            padding: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        #gameCanvas {
+            display: block;
+            background-color: var(--grid-bg);
+            border-radius: 4px;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 180px;
+        }
+
+        .score-box {
+            background: var(--grid-bg);
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+            color: white;
+            position: relative;
+        }
+
+        .score-label {
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #eee4da;
+        }
+
+        .score-value {
+            font-size: 25px;
+            font-weight: bold;
+        }
+
+        .new-record-tag {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: #f67c5f;
+            color: white;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            display: none;
+            animation: bounce 0.5s infinite alternate;
+        }
+
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-5px); }
+        }
+
+        .btn-reset {
+            background: #8f7a66;
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 18px;
+            transition: background 0.2s;
+        }
+
+        .btn-reset:hover {
+            background: #7f6a56;
+        }
+
+        .instructions {
+            color: var(--text-dark);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 700px) {
+            .game-wrapper {
+                flex-direction: column;
+                align-items: center;
+            }
+            .sidebar {
+                flex-direction: row;
+                width: 100%;
+                justify-content: space-between;
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <div class="canvas-container">
+            <canvas id="gameCanvas" width="400" height="400"></canvas>
+        </div>
+
+        <div class="sidebar">
+            <div class="score-box">
+                <div class="score-label">SCORE</div>
+                <div id="currentScore" class="score-value">0</div>
+            </div>
+            <div class="score-box">
+                <div id="newRecord" class="new-record-tag">NEW!</div>
+                <div class="score-label">BEST</div>
+                <div id="bestScore" class="score-value">0</div>
+            </div>
+            <button class="btn-reset" onclick="resetGame()">重新開始</button>
+            <div class="instructions">
+                <strong>一恭06 製作</strong><br>
+                使用 <b>上下左右鍵</b> 移動。<br>
+                相同數字碰撞會合併。<br>
+                挑戰達成 <b>2048</b> 獲取驚喜！
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('currentScore');
+        const bestEl = document.getElementById('bestScore');
+        const newRecordTag = document.getElementById('newRecord');
+
+        const GRID_SIZE = 4;
+        const CELL_SIZE = 90;
+        const CELL_GAP = 10;
+        const ANIMATION_SPEED = 0.15; 
+
+        let grid = []; 
+        let tiles = []; 
+        let particles = [];
+        let score = 0;
+        let bestScore = parseInt(localStorage.getItem('2048-best-06')) || 0;
+        let isMoving = false;
+        let hasReached2048 = false;
+
+        bestEl.textContent = bestScore;
+
+        // 粒子特效類別
+        class Particle {
+            constructor(x, y, color, speedScale = 1) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                const angle = Math.random() * Math.PI * 2;
+                const force = (Math.random() * 4 + 2) * speedScale;
+                this.vx = Math.cos(angle) * force;
+                this.vy = Math.sin(angle) * force;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.02 + 0.02;
+                this.gravity = 0.12;
+                this.size = Math.random() * 3 + 1;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += this.gravity;
+                this.alpha -= this.decay;
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // 方塊類別
+        class Tile {
+            constructor(row, col, value) {
+                this.row = row;
+                this.col = col;
+                this.value = value;
+                this.x = col * (CELL_SIZE + CELL_GAP) + CELL_GAP;
+                this.y = row * (CELL_SIZE + CELL_GAP) + CELL_GAP;
+                this.targetX = this.x;
+                this.targetY = this.y;
+                this.scale = 0.1; 
+                this.toRemove = false;
+            }
+            update() {
+                this.x += (this.targetX - this.x) * ANIMATION_SPEED;
+                this.y += (this.targetY - this.y) * ANIMATION_SPEED;
+                if (this.scale < 1) this.scale += 0.12;
+                else this.scale = 1;
+            }
+            draw() {
+                const colors = getTileColor(this.value);
+                const size = CELL_SIZE * this.scale;
+                const drawX = this.x + (CELL_SIZE - size) / 2;
+                const drawY = this.y + (CELL_SIZE - size) / 2;
+
+                ctx.fillStyle = colors.bg;
+                drawRoundedRect(ctx, drawX, drawY, size, size, 4);
+                ctx.fill();
+
+                ctx.fillStyle = colors.text;
+                let fontSize = this.value > 1000 ? 30 : (this.value > 100 ? 35 : 40);
+                ctx.font = `bold ${fontSize}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.value, drawX + size / 2, drawY + size / 2);
+            }
+        }
+
+        function createExplosion(x, y, color, count = 12, speed = 1) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color, speed));
+            }
+        }
+
+        function createBigFirework() {
+            const colors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93', '#f67c5f'];
+            for (let i = 0; i < 8; i++) {
+                setTimeout(() => {
+                    const rx = Math.random() * (canvas.width - 100) + 50;
+                    const ry = Math.random() * (canvas.height - 100) + 50;
+                    createExplosion(rx, ry, colors[i % colors.length], 40, 2.5);
+                }, i * 250);
+            }
+        }
+
+        function drawRoundedRect(ctx, x, y, width, height, radius) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function getTileColor(value) {
+            // 棕紅色系：數值越大顏色越深越濃
+            const colors = {
+                2:    { bg: "#eee4da", text: "#776e65" },
+                4:    { bg: "#ede0c8", text: "#776e65" },
+                8:    { bg: "#f2b179", text: "#f9f6f2" },
+                16:   { bg: "#f59563", text: "#f9f6f2" },
+                32:   { bg: "#f67c5f", text: "#f9f6f2" },
+                64:   { bg: "#f65e3b", text: "#f9f6f2" },
+                128:  { bg: "#e24b2a", text: "#f9f6f2" }, // 修正：128 比 64 深
+                256:  { bg: "#c73a1e", text: "#f9f6f2" },
+                512:  { bg: "#ac2d16", text: "#f9f6f2" },
+                1024: { bg: "#8f1f0e", text: "#f9f6f2" },
+                2048: { bg: "#6e1508", text: "#f9f6f2" }
+            };
+            return colors[value] || { bg: "#3c3a32", text: "#f9f6f2" };
+        }
+
+        function initGrid() {
+            grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(0));
+            tiles = [];
+            particles = [];
+            score = 0;
+            scoreEl.textContent = 0;
+            newRecordTag.style.display = 'none';
+            hasReached2048 = false;
+            addRandomTile();
+            addRandomTile();
+        }
+
+        function addRandomTile() {
+            let emptyCells = [];
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (grid[r][c] === 0) emptyCells.push({r, c});
+                }
+            }
+            if (emptyCells.length > 0) {
+                let cell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                let val = Math.random() < 0.9 ? 2 : 4;
+                grid[cell.r][cell.c] = val;
+                tiles.push(new Tile(cell.r, cell.c, val));
+            }
+        }
+
+        function move(direction) {
+            if (isMoving) return;
+            let moved = false;
+            let mergedCells = new Set();
+
+            const vectors = {
+                'ArrowUp': { dr: -1, dc: 0 },
+                'ArrowDown': { dr: 1, dc: 0 },
+                'ArrowLeft': { dr: 0, dc: -1 },
+                'ArrowRight': { dr: 0, dc: 1 }
+            };
+            const v = vectors[direction];
+            if (!v) return;
+
+            const order = v.dr === 1 || v.dc === 1 ? [3, 2, 1, 0] : [0, 1, 2, 3];
+
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    let r = v.dr !== 0 ? order[i] : i;
+                    let c = v.dc !== 0 ? order[j] : j;
+
+                    if (grid[r][c] === 0) continue;
+
+                    let currR = r;
+                    let currC = c;
+                    let nextR = r + v.dr;
+                    let nextC = c + v.dc;
+
+                    while (nextR >= 0 && nextR < GRID_SIZE && nextC >= 0 && nextC < GRID_SIZE) {
+                        if (grid[nextR][nextC] === 0) {
+                            grid[nextR][nextC] = grid[currR][currC];
+                            grid[currR][currC] = 0;
+                            updateTileRef(currR, currC, nextR, nextC);
+                            currR = nextR; currC = nextC;
+                            nextR += v.dr; nextC += v.dc;
+                            moved = true;
+                        } else if (grid[nextR][nextC] === grid[currR][currC] && !mergedCells.has(`${nextR},${nextC}`)) {
+                            const newVal = grid[nextR][nextC] * 2;
+                            grid[nextR][nextC] = newVal;
+                            grid[currR][currC] = 0;
+                            score += newVal;
+                            updateTileRef(currR, currC, nextR, nextC, true);
+                            mergedCells.add(`${nextR},${nextC}`);
+                            moved = true;
+
+                            // 特效
+                            const tx = nextC * (CELL_SIZE + CELL_GAP) + CELL_GAP + CELL_SIZE / 2;
+                            const ty = nextR * (CELL_SIZE + CELL_GAP) + CELL_GAP + CELL_SIZE / 2;
+                            if (newVal === 2048 && !hasReached2048) {
+                                hasReached2048 = true;
+                                createBigFirework();
+                            } else {
+                                createExplosion(tx, ty, getTileColor(newVal).bg);
+                            }
+                            break;
+                        } else break;
+                    }
+                }
+            }
+
+            if (moved) {
+                isMoving = true;
+                scoreEl.textContent = score;
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestEl.textContent = bestScore;
+                    localStorage.setItem('2048-best-06', bestScore);
+                    newRecordTag.style.display = 'block';
+                }
+                setTimeout(() => {
+                    addRandomTile();
+                    isMoving = false;
+                    checkGameOver();
+                }, 100);
+            }
+        }
+
+        function updateTileRef(or, oc, nr, nc, isMerge = false) {
+            const tile = tiles.find(t => t.row === or && t.col === oc && !t.toRemove);
+            if (tile) {
+                tile.row = nr; tile.col = nc;
+                tile.targetX = nc * (CELL_SIZE + CELL_GAP) + CELL_GAP;
+                tile.targetY = nr * (CELL_SIZE + CELL_GAP) + CELL_GAP;
+                if (isMerge) {
+                    tile.toRemove = true;
+                    const target = tiles.find(t => t.row === nr && t.col === nc && !t.toRemove);
+                    if (target) target.value *= 2;
+                }
+            }
+        }
+
+        function checkGameOver() {
+            for (let r = 0; r < GRID_SIZE; r++)
+                for (let c = 0; c < GRID_SIZE; c++)
+                    if (grid[r][c] === 0) return;
+            for (let r = 0; r < GRID_SIZE; r++)
+                for (let c = 0; c < GRID_SIZE; c++)
+                    if ((r < 3 && grid[r][c] === grid[r+1][c]) || (c < 3 && grid[r][c] === grid[r][c+1])) return;
+            alert("遊戲結束！最終得分: " + score);
+        }
+
+        function resetGame() { initGrid(); }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // 畫格子背景
+            ctx.fillStyle = '#cdc1b4';
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    drawRoundedRect(ctx, c * (CELL_SIZE + CELL_GAP) + CELL_GAP, r * (CELL_SIZE + CELL_GAP) + CELL_GAP, CELL_SIZE, CELL_SIZE, 4);
+                    ctx.fill();
+                }
+            }
+            // 畫方塊
+            tiles.forEach(t => { t.update(); t.draw(); });
+            tiles = tiles.filter(t => !t.toRemove || Math.abs(t.x - t.targetX) > 1);
+            // 畫粒子
+            particles = particles.filter(p => p.alpha > 0);
+            particles.forEach(p => { p.update(); p.draw(); });
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('keydown', e => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                e.preventDefault(); move(e.key);
+            }
+        });
+
+        initGrid();
+        gameLoop();
+    </script>
+</body>
+</html>

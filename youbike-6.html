@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouBike 2.0 即時資訊看板</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            transition: background-color 0.3s ease;
+        }
+
+        .bike-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .loader {
+            border-top-color: #fbbf24;
+            animation: spinner 1.5s linear infinite;
+        }
+
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 倒數計時進度條動畫 */
+        .timer-progress {
+            transition: width 1s linear;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+    <div class="max-w-3xl mx-auto">
+        <!-- 標題與功能切換 -->
+        <header class="flex justify-between items-start mb-6">
+            <div class="text-left">
+                <h1 class="text-4xl font-bold text-slate-800 dark:text-white mb-2">
+                    🚲 YouBike 2.0
+                </h1>
+                <p class="text-slate-500 dark:text-slate-400 italic">即時車輛動態追蹤</p>
+            </div>
+            <div class="flex gap-2">
+                <!-- 自動更新狀態 -->
+                <div class="hidden sm:flex flex-col items-end mr-2">
+                    <span class="text-[10px] text-slate-400 font-bold uppercase">自動更新倒數</span>
+                    <div class="w-24 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mt-1 overflow-hidden">
+                        <div id="timerBar" class="timer-progress h-full bg-amber-400" style="width: 100%"></div>
+                    </div>
+                </div>
+                <!-- 深色模式切換 -->
+                <button id="themeToggle" class="p-3 rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                    <span id="themeIcon">🌞</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 搜尋與篩選區域 -->
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 mb-8">
+            <div class="flex flex-col gap-4">
+                <div class="flex flex-col md:flex-row gap-4">
+                    <!-- 搜尋框 -->
+                    <div class="flex-1 relative">
+                        <input type="text" id="searchInput" placeholder="搜尋站點或路名..." 
+                            class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all">
+                        <div class="absolute left-3 top-3.5 text-slate-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        </div>
+                    </div>
+                    <!-- 區域篩選 -->
+                    <div class="md:w-1/3">
+                        <select id="areaSelect" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400 appearance-none transition-all cursor-pointer">
+                            <option value="">所有行政區</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 排序功能與重新整理 -->
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-50 dark:border-slate-700">
+                    <div class="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
+                        <button id="sortBikesBtn" class="px-4 py-2 text-xs font-bold rounded-lg transition-all bg-white dark:bg-slate-800 shadow-sm text-amber-500">
+                            車輛最多
+                        </button>
+                        <button id="sortSpacesBtn" class="px-4 py-2 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+                            空位最多
+                        </button>
+                    </div>
+                    
+                    <button id="fetchDataBtn" class="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold py-2.5 px-6 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-sm">
+                        <svg id="refreshIcon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                        立即更新
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 狀態顯示區 -->
+        <div id="statusMessage" class="hidden text-center mb-6">
+            <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-10 w-10 mx-auto mb-2"></div>
+            <p class="text-slate-500 dark:text-slate-400 text-sm">正在抓取最新站點數據...</p>
+        </div>
+
+        <!-- 結果統計 -->
+        <div id="resultInfo" class="hidden flex justify-between items-center mb-4 px-2">
+            <span class="text-sm text-slate-500 dark:text-slate-400">符合條件：<span id="matchCount" class="font-bold text-slate-800 dark:text-white">0</span> 站</span>
+            <span class="text-xs text-slate-400 italic" id="lastUpdateTime"></span>
+        </div>
+
+        <!-- 資料呈現區 -->
+        <div id="dashboard" class="grid gap-4">
+            <div class="text-center py-20 text-slate-400 dark:text-slate-500 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-3xl">
+                初始化資料中...
+            </div>
+        </div>
+
+        <!-- 頁尾 -->
+        <footer class="mt-16 text-center text-slate-400 text-[10px] uppercase tracking-widest">
+            Taipei City Open Data Integration • Auto-refresh every 60s
+        </footer>
+    </div>
+
+    <script>
+        const API_URL = 'https://tcgbusfs.blob.core.windows.net/dotapp/youbike/v2/youbike_immediate.json';
+        const dashboard = document.getElementById('dashboard');
+        const fetchBtn = document.getElementById('fetchDataBtn');
+        const statusMsg = document.getElementById('statusMessage');
+        const searchInput = document.getElementById('searchInput');
+        const areaSelect = document.getElementById('areaSelect');
+        const matchCount = document.getElementById('matchCount');
+        const resultInfo = document.getElementById('resultInfo');
+        const lastUpdateTime = document.getElementById('lastUpdateTime');
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        const timerBar = document.getElementById('timerBar');
+        const sortBikesBtn = document.getElementById('sortBikesBtn');
+        const sortSpacesBtn = document.getElementById('sortSpacesBtn');
+
+        let rawData = [];
+        let currentSort = 'bikes'; // 'bikes' or 'spaces'
+        let countdown = 60;
+        let timerInterval;
+
+        // --- 深色模式切換 ---
+        function initTheme() {
+            if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                themeIcon.textContent = '🌙';
+            } else {
+                document.documentElement.classList.remove('dark');
+                themeIcon.textContent = '🌞';
+            }
+        }
+
+        themeToggle.addEventListener('click', () => {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
+                themeIcon.textContent = '🌞';
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+                themeIcon.textContent = '🌙';
+            }
+        });
+
+        initTheme();
+
+        // --- 自動更新計時器 ---
+        function startTimer() {
+            clearInterval(timerInterval);
+            countdown = 60;
+            updateTimerUI();
+            
+            timerInterval = setInterval(() => {
+                countdown--;
+                updateTimerUI();
+                if (countdown <= 0) {
+                    loadData();
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            const percentage = (countdown / 60) * 100;
+            timerBar.style.width = `${percentage}%`;
+        }
+
+        // --- 資料處理邏輯 ---
+        const formatSna = (name) => name.replace('YouBike2.0_', '');
+
+        async function loadData() {
+            statusMsg.classList.remove('hidden');
+            fetchBtn.disabled = true;
+
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('API 請求失敗');
+                rawData = await response.json();
+                updateAreaOptions(rawData);
+                filterAndRender();
+                lastUpdateTime.textContent = `更新於 ${new Date().toLocaleTimeString()}`;
+                resultInfo.classList.remove('hidden');
+                startTimer(); // 重置計時器
+            } catch (error) {
+                console.error(error);
+                dashboard.innerHTML = `<div class="bg-red-50 dark:bg-red-900/20 text-red-600 p-8 rounded-3xl text-center border border-red-100 dark:border-red-800">API 讀取錯誤</div>`;
+            } finally {
+                statusMsg.classList.add('hidden');
+                fetchBtn.disabled = false;
+            }
+        }
+
+        function updateAreaOptions(data) {
+            const areas = [...new Set(data.map(item => item.sarea))].sort();
+            const currentSelection = areaSelect.value;
+            areaSelect.innerHTML = '<option value="">所有行政區</option>';
+            areas.forEach(area => {
+                const option = document.createElement('option');
+                option.value = area;
+                option.textContent = area;
+                if (area === currentSelection) option.selected = true;
+                areaSelect.appendChild(option);
+            });
+        }
+
+        function filterAndRender() {
+            const keyword = searchInput.value.toLowerCase();
+            const selectedArea = areaSelect.value;
+            
+            let filtered = rawData.filter(item => {
+                const matchKeyword = item.sna.toLowerCase().includes(keyword) || item.ar.toLowerCase().includes(keyword);
+                const matchArea = selectedArea === "" || item.sarea === selectedArea;
+                return matchKeyword && matchArea;
+            });
+
+            // 執行排序
+            if (currentSort === 'bikes') {
+                filtered.sort((a, b) => b.available_rent_bikes - a.available_rent_bikes);
+            } else {
+                filtered.sort((a, b) => b.available_return_bikes - a.available_return_bikes);
+            }
+
+            matchCount.textContent = filtered.length;
+            renderCards(filtered.slice(0, 30));
+        }
+
+        function renderCards(items) {
+            if (items.length === 0) {
+                dashboard.innerHTML = `<div class="text-center py-20 text-slate-400 dark:text-slate-500 bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700">無匹配站點</div>`;
+                return;
+            }
+
+            dashboard.innerHTML = items.map((item, index) => {
+                const isNoBikes = item.available_rent_bikes === 0;
+                const isNoSpaces = item.available_return_bikes === 0;
+
+                let cardStatusClasses = "bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700";
+                if (isNoBikes) {
+                    cardStatusClasses = "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900";
+                } else if (isNoSpaces) {
+                    cardStatusClasses = "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900";
+                }
+
+                return `
+                <div class="bike-card p-6 rounded-2xl shadow-sm border flex justify-between items-center ${cardStatusClasses}" style="animation: slideIn 0.3s ease-out ${index * 0.05}s both;">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">${item.sarea}</span>
+                            ${isNoBikes ? '<span class="text-[10px] bg-red-500 text-white px-1.5 py-0.5 rounded font-bold">無車</span>' : ''}
+                            ${isNoSpaces ? '<span class="text-[10px] bg-amber-500 text-white px-1.5 py-0.5 rounded font-bold">位滿</span>' : ''}
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">${formatSna(item.sna)}</h3>
+                        <p class="text-slate-400 dark:text-slate-500 text-sm truncate max-w-[180px] md:max-w-none">📍 ${item.ar}</p>
+                    </div>
+                    <div class="flex gap-4">
+                        <div class="text-center">
+                            <div class="text-2xl font-black ${item.available_rent_bikes > 0 ? 'text-amber-500 dark:text-amber-400' : 'text-red-500'}">
+                                ${item.available_rent_bikes}
+                            </div>
+                            <div class="text-[10px] text-slate-400 font-bold uppercase">車輛</div>
+                        </div>
+                        <div class="text-center border-l border-slate-200 dark:border-slate-700 pl-4">
+                            <div class="text-2xl font-black ${item.available_return_bikes > 0 ? 'text-blue-500 dark:text-blue-400' : 'text-amber-600'}">
+                                ${item.available_return_bikes}
+                            </div>
+                            <div class="text-[10px] text-slate-400 font-bold uppercase">空位</div>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // --- 排序切換事件 ---
+        function updateSortUI(type) {
+            currentSort = type;
+            if (type === 'bikes') {
+                sortBikesBtn.classList.add('bg-white', 'dark:bg-slate-800', 'shadow-sm', 'text-amber-500');
+                sortBikesBtn.classList.remove('text-slate-500');
+                sortSpacesBtn.classList.remove('bg-white', 'dark:bg-slate-800', 'shadow-sm', 'text-blue-500');
+                sortSpacesBtn.classList.add('text-slate-500');
+            } else {
+                sortSpacesBtn.classList.add('bg-white', 'dark:bg-slate-800', 'shadow-sm', 'text-blue-500');
+                sortSpacesBtn.classList.remove('text-slate-500');
+                sortBikesBtn.classList.remove('bg-white', 'dark:bg-slate-800', 'shadow-sm', 'text-amber-500');
+                sortBikesBtn.classList.add('text-slate-500');
+            }
+            filterAndRender();
+        }
+
+        sortBikesBtn.addEventListener('click', () => updateSortUI('bikes'));
+        sortSpacesBtn.addEventListener('click', () => updateSortUI('spaces'));
+        
+        fetchBtn.addEventListener('click', loadData);
+        searchInput.addEventListener('input', filterAndRender);
+        areaSelect.addEventListener('change', filterAndRender);
+        window.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>

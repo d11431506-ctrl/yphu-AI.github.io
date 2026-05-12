@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VisionStudio ULTIMATE PRO</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        :root {
+            --bg-base: #020617;
+            --panel-bg: rgba(15, 23, 42, 0.98);
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.5);
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --border: rgba(255, 255, 255, 0.1);
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            height: 64px;
+            padding: 0 24px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 100;
+        }
+
+        .logo-section { display: flex; align-items: center; gap: 12px; }
+        .logo-box {
+            width: 36px; height: 36px;
+            background: var(--accent);
+            border-radius: 10px;
+            display: grid; place-items: center;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .workspace { display: flex; flex: 1; overflow: hidden; }
+
+        .sidebar-left {
+            width: 320px;
+            background: var(--panel-bg);
+            border-right: 1px solid var(--border);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .canvas-area {
+            flex: 1;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            overflow: hidden;
+        }
+
+        .sidebar-right {
+            width: 280px;
+            background: var(--panel-bg);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .section-label {
+            font-size: 0.7rem;
+            font-weight: 800;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .btn {
+            background: #1e293b;
+            color: white;
+            border: 1px solid var(--border);
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            transition: var(--transition);
+        }
+        .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        .btn-primary { background: var(--accent); border: none; }
+        .btn-primary:hover:not(:disabled) { background: #2563eb; box-shadow: 0 4px 15px var(--accent-glow); }
+        .btn.active { background: var(--accent); border-color: white; }
+
+        .slider-group { margin-bottom: 14px; }
+        .slider-header { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 0.8rem; }
+        .slider-val { color: var(--accent); font-weight: 700; }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%; height: 5px;
+            background: #1e293b;
+            border-radius: 10px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px; height: 16px;
+            background: white;
+            border: 3px solid var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        #drop-zone {
+            border: 2px dashed rgba(255,255,255,0.1);
+            border-radius: 24px;
+            padding: 60px;
+            text-align: center;
+            color: var(--text-dim);
+            cursor: pointer;
+        }
+
+        .canvas-container {
+            position: relative;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+            line-height: 0;
+            display: none;
+        }
+
+        canvas {
+            max-width: 100%; max-height: 75vh;
+            border-radius: 4px;
+        }
+
+        /* 裁切框樣式 */
+        #crop-overlay {
+            position: absolute;
+            border: 2px solid var(--accent);
+            background: rgba(59, 130, 246, 0.2);
+            display: none;
+            cursor: move;
+            pointer-events: auto;
+        }
+
+        .history-list { flex: 1; overflow-y: auto; }
+        .history-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            cursor: pointer;
+            display: flex; align-items: center; gap: 10px;
+            transition: var(--transition);
+        }
+        .history-item:hover { background: rgba(255,255,255,0.05); }
+        .history-item.active { background: rgba(59, 130, 246, 0.1); border-left: 4px solid var(--accent); }
+        .history-item img { width: 36px; height: 36px; border-radius: 4px; object-fit: cover; background: #000; }
+
+        .tool-panel {
+            background: rgba(15, 23, 42, 0.5);
+            padding: 12px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        #compare-btn {
+            margin-top: 15px;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 8px 20px;
+            border-radius: 50px;
+            font-size: 0.75rem;
+            display: none;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            user-select: none;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-section">
+            <div class="logo-box"><i class="fa-solid fa-wand-magic-sparkles" style="color:white;"></i></div>
+            <h1 style="font-size: 1.1rem;">VisionStudio <span style="font-weight:300; opacity:0.5;">ULTIMATE PRO</span></h1>
+        </div>
+        <div style="display: flex; gap: 12px;">
+            <button class="btn" id="btn-undo" title="復原 (Undo)" disabled><i class="fa-solid fa-rotate-left"></i> 復原</button>
+            <button class="btn btn-primary" id="btn-save" disabled><i class="fa-solid fa-cloud-arrow-down"></i> 儲存導出</button>
+        </div>
+    </header>
+
+    <div class="workspace">
+        <aside class="sidebar-left">
+            <button class="btn btn-primary" style="width:100%" onclick="document.getElementById('input-file').click()">
+                <i class="fa-solid fa-plus"></i> 導入新影像
+            </button>
+            <input type="file" id="input-file" hidden accept="image/*">
+
+            <div>
+                <span class="section-label">高級工具箱</span>
+                <div class="tool-panel">
+                    <div class="btn-grid">
+                        <button class="btn" id="tool-mosaic" title="手動塗抹馬賽克"><i class="fa-solid fa-border-all"></i> 馬賽克</button>
+                        <button class="btn" id="tool-crop" title="自由選取區域裁切"><i class="fa-solid fa-crop-simple"></i> 裁切</button>
+                    </div>
+                    <div id="crop-actions" style="display:none; gap:5px;">
+                        <button class="btn btn-primary" style="flex:1" onclick="applyCrop()">確認裁切</button>
+                        <button class="btn" onclick="cancelCrop()">取消</button>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <span class="section-label">簡易去背 (Chromakey)</span>
+                <div class="tool-panel">
+                    <div style="display: flex; align-items:center; gap:10px;">
+                        <input type="color" id="chroma-color" value="#00ff00" style="width:40px; height:40px; border:none; background:none; cursor:pointer;">
+                        <button class="btn" onclick="applyChromakey()" style="flex:1">移除此顏色</button>
+                    </div>
+                    <p style="font-size: 0.6rem; color: var(--text-dim);">註：選取與背景相近的顏色進行透明化處理。</p>
+                </div>
+            </div>
+
+            <div>
+                <span class="section-label">影像校色調整</span>
+                <div class="slider-group">
+                    <div class="slider-header"><span>曝光亮度</span><span class="slider-val" id="val-br">100%</span></div>
+                    <input type="range" id="range-br" min="0" max="200" value="100">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-header"><span>色彩對比度</span><span class="slider-val" id="val-co">100%</span></div>
+                    <input type="range" id="range-co" min="0" max="200" value="100">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-header"><span>冷暖色調</span><span class="slider-val" id="val-temp">0</span></div>
+                    <input type="range" id="range-temp" min="-50" max="50" value="0">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-header"><span>模糊強度</span><span class="slider-val" id="val-blur">0px</span></div>
+                    <input type="range" id="range-blur" min="0" max="20" value="0">
+                </div>
+            </div>
+
+            <button class="btn" id="btn-reset" style="margin-top:auto; border-color: #ef4444; color: #ef4444; background: rgba(239, 68, 68, 0.05);">
+                <i class="fa-solid fa-trash-can"></i> 智慧重置 (Reset)
+            </button>
+        </aside>
+
+        <main class="canvas-area" id="drop-area">
+            <div id="drop-zone" onclick="document.getElementById('input-file').click()">
+                <i class="fa-solid fa-cloud-arrow-up" style="font-size: 3rem; margin-bottom: 20px; opacity: 0.2;"></i>
+                <p>將圖片拖曳至此，或點擊此處上傳</p>
+            </div>
+            
+            <div class="canvas-container" id="cvs-container">
+                <canvas id="main-cvs"></canvas>
+                <div id="crop-overlay"></div>
+            </div>
+
+            <div id="compare-btn">按住此處對比原圖</div>
+        </main>
+
+        <aside class="sidebar-right">
+            <div style="padding: 20px; font-size: 0.7rem; font-weight: 800; color: var(--text-dim); border-bottom: 1px solid var(--border);">操作歷史</div>
+            <div class="history-list" id="h-list"></div>
+        </aside>
+    </div>
+
+    <script>
+        const cvs = document.getElementById('main-cvs');
+        const ctx = cvs.getContext('2d', { willReadFrequently: true });
+        const cvsContainer = document.getElementById('cvs-container');
+        const hList = document.getElementById('h-list');
+        const btnSave = document.getElementById('btn-save');
+        const btnUndo = document.getElementById('btn-undo');
+        const compareBtn = document.getElementById('compare-btn');
+        const cropOverlay = document.getElementById('crop-overlay');
+
+        let original = null; 
+        let baseImage = null; 
+        let history = [];
+        let cursor = -1;
+
+        const state = { 
+            br: 100, co: 100, temp: 0, blur: 0,
+            tool: 'none' // 'none', 'mosaic', 'crop'
+        };
+
+        // --- 檔案處理 ---
+        document.getElementById('input-file').onchange = e => {
+            if (e.target.files[0]) processFile(e.target.files[0]);
+        };
+
+        function processFile(file) {
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    original = img;
+                    baseImage = img;
+                    cvsContainer.style.display = 'block';
+                    document.getElementById('drop-zone').style.display = 'none';
+                    compareBtn.style.display = 'block';
+                    btnSave.disabled = false;
+                    resetState(true);
+                    pushHistory("導入影像");
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- 核心渲染 ---
+        function render() {
+            if (!baseImage) return;
+            cvs.width = baseImage.width;
+            cvs.height = baseImage.height;
+            
+            ctx.clearRect(0,0,cvs.width, cvs.height);
+            ctx.filter = `blur(${state.blur}px)`;
+            ctx.drawImage(baseImage, 0, 0);
+            ctx.filter = 'none';
+
+            const idata = ctx.getImageData(0, 0, cvs.width, cvs.height);
+            const d = idata.data;
+            const br = state.br / 100;
+            const co = state.co / 100;
+            const temp = parseInt(state.temp);
+
+            for (let i = 0; i < d.length; i += 4) {
+                // 亮度與對比
+                for(let j=0; j<3; j++) {
+                    let c = d[i+j] * br;
+                    c = ((c/255 - 0.5) * co + 0.5) * 255;
+                    d[i+j] = c;
+                }
+                // 色調
+                d[i] += temp; d[i+2] -= temp;
+            }
+            ctx.putImageData(idata, 0, 0);
+        }
+
+        // --- 馬賽克功能 ---
+        let isDrawing = false;
+        cvs.onmousedown = (e) => {
+            if (state.tool !== 'mosaic') return;
+            isDrawing = true;
+            applyMosaicAt(e);
+        };
+        cvs.onmousemove = (e) => {
+            if (isDrawing && state.tool === 'mosaic') applyMosaicAt(e);
+        };
+        window.onmouseup = () => {
+            if (isDrawing) {
+                isDrawing = false;
+                updateBaseImageFromCanvas("筆刷馬賽克");
+            }
+        };
+
+        function applyMosaicAt(e) {
+            const rect = cvs.getBoundingClientRect();
+            const scaleX = cvs.width / rect.width;
+            const scaleY = cvs.height / rect.height;
+            const x = (e.clientX - rect.left) * scaleX;
+            const y = (e.clientY - rect.top) * scaleY;
+            
+            const size = 30; // 筆刷大小
+            const mosaicSize = 10; // 馬賽克方格大小
+            
+            const xStart = Math.floor((x - size) / mosaicSize) * mosaicSize;
+            const yStart = Math.floor((y - size) / mosaicSize) * mosaicSize;
+
+            for(let i = xStart; i < x + size; i += mosaicSize) {
+                for(let j = yStart; j < y + size; j += mosaicSize) {
+                    const data = ctx.getImageData(i, j, 1, 1).data;
+                    ctx.fillStyle = `rgb(${data[0]},${data[1]},${data[2]})`;
+                    ctx.fillRect(i, j, mosaicSize, mosaicSize);
+                }
+            }
+        }
+
+        // --- 裁切功能 ---
+        let cropStart = {x:0, y:0};
+        document.getElementById('tool-crop').onclick = function() {
+            toggleTool('crop');
+            document.getElementById('crop-actions').style.display = state.tool === 'crop' ? 'flex' : 'none';
+        };
+
+        cvsContainer.onmousedown = (e) => {
+            if (state.tool !== 'crop') return;
+            const rect = cvsContainer.getBoundingClientRect();
+            cropStart.x = e.clientX - rect.left;
+            cropStart.y = e.clientY - rect.top;
+            cropOverlay.style.left = cropStart.x + 'px';
+            cropOverlay.style.top = cropStart.y + 'px';
+            cropOverlay.style.width = '0px';
+            cropOverlay.style.height = '0px';
+            cropOverlay.style.display = 'block';
+
+            const onMouseMove = (me) => {
+                const curX = me.clientX - rect.left;
+                const curY = me.clientY - rect.top;
+                cropOverlay.style.width = Math.abs(curX - cropStart.x) + 'px';
+                cropOverlay.style.height = Math.abs(curY - cropStart.y) + 'px';
+                cropOverlay.style.left = Math.min(curX, cropStart.x) + 'px';
+                cropOverlay.style.top = Math.min(curY, cropStart.y) + 'px';
+            };
+            window.onmousemove = onMouseMove;
+            window.onmouseup = () => {
+                window.onmousemove = null;
+            };
+        };
+
+        function applyCrop() {
+            const rect = cvs.getBoundingClientRect();
+            const oRect = cropOverlay.getBoundingClientRect();
+            const scaleX = cvs.width / rect.width;
+            const scaleY = cvs.height / rect.height;
+
+            const x = (oRect.left - rect.left) * scaleX;
+            const y = (oRect.top - rect.top) * scaleY;
+            const w = oRect.width * scaleX;
+            const h = oRect.height * scaleY;
+
+            const tempCvs = document.createElement('canvas');
+            tempCvs.width = w; tempCvs.height = h;
+            tempCvs.getContext('2d').drawImage(cvs, x, y, w, h, 0, 0, w, h);
+            
+            updateBaseImageFromCanvas("裁切影像", tempCvs);
+            cancelCrop();
+        }
+
+        function cancelCrop() {
+            cropOverlay.style.display = 'none';
+            state.tool = 'none';
+            document.getElementById('crop-actions').style.display = 'none';
+            document.getElementById('tool-crop').classList.remove('active');
+        }
+
+        // --- 去背功能 ---
+        function applyChromakey() {
+            const targetColor = document.getElementById('chroma-color').value;
+            const rT = parseInt(targetColor.substr(1,2), 16);
+            const gT = parseInt(targetColor.substr(3,2), 16);
+            const bT = parseInt(targetColor.substr(5,2), 16);
+            const threshold = 50;
+
+            const idata = ctx.getImageData(0, 0, cvs.width, cvs.height);
+            const d = idata.data;
+            for(let i=0; i<d.length; i+=4) {
+                const diff = Math.sqrt(
+                    Math.pow(d[i]-rT, 2) + Math.pow(d[i+1]-gT, 2) + Math.pow(d[i+2]-bT, 2)
+                );
+                if(diff < threshold) d[i+3] = 0;
+            }
+            ctx.putImageData(idata, 0, 0);
+            updateBaseImageFromCanvas("智慧去背");
+        }
+
+        // --- 工具管理 ---
+        function toggleTool(toolName) {
+            state.tool = state.tool === toolName ? 'none' : toolName;
+            document.querySelectorAll('.tool-panel .btn').forEach(b => b.classList.remove('active'));
+            if(state.tool !== 'none') document.getElementById('tool-' + toolName).classList.add('active');
+        }
+        document.getElementById('tool-mosaic').onclick = () => toggleTool('mosaic');
+
+        function updateBaseImageFromCanvas(actionName, sourceCvs = cvs) {
+            const newImg = new Image();
+            newImg.onload = () => {
+                baseImage = newImg;
+                render();
+                pushHistory(actionName);
+            };
+            newImg.src = sourceCvs.toDataURL();
+        }
+
+        // --- 歷史與 Undo ---
+        function pushHistory(name) {
+            const snapState = JSON.parse(JSON.stringify(state));
+            if (cursor < history.length - 1) history = history.slice(0, cursor + 1);
+            history.push({ 
+                name, state: snapState, 
+                baseSrc: baseImage.src,
+                thumb: cvs.toDataURL('image/jpeg', 0.1) 
+            });
+            cursor = history.length - 1;
+            btnUndo.disabled = cursor <= 0;
+            refreshHistoryUI();
+        }
+
+        function undo() {
+            if (cursor > 0) { cursor--; applyHistoryPoint(cursor); }
+        }
+
+        function applyHistoryPoint(idx) {
+            const h = history[idx];
+            Object.assign(state, h.state);
+            const img = new Image();
+            img.onload = () => { baseImage = img; syncUI(); render(); refreshHistoryUI(); btnUndo.disabled = cursor <= 0; };
+            img.src = h.baseSrc;
+        }
+
+        function refreshHistoryUI() {
+            hList.innerHTML = '';
+            history.forEach((h, i) => {
+                const div = document.createElement('div');
+                div.className = `history-item ${i === cursor ? 'active' : ''}`;
+                div.innerHTML = `<img src="${h.thumb}"><div><p style="font-weight:600; font-size:0.8rem">${h.name}</p></div>`;
+                div.onclick = () => { cursor = i; applyHistoryPoint(i); };
+                hList.prepend(div);
+            });
+        }
+
+        function syncUI() {
+            document.getElementById('range-br').value = state.br;
+            document.getElementById('val-br').innerText = state.br + '%';
+            document.getElementById('range-co').value = state.co;
+            document.getElementById('val-co').innerText = state.co + '%';
+            document.getElementById('range-temp').value = state.temp;
+            document.getElementById('val-temp').innerText = state.temp;
+            document.getElementById('range-blur').value = state.blur;
+            document.getElementById('val-blur').innerText = state.blur + 'px';
+        }
+
+        // --- 滑桿綁定 ---
+        const bindS = (id, key, unit='') => {
+            const el = document.getElementById('range-' + id);
+            el.oninput = () => { state[key] = el.value; document.getElementById('val-' + id).innerText = el.value + unit; render(); };
+            el.onchange = () => pushHistory(`調整${id}`);
+        };
+        bindS('br', 'br', '%'); bindS('co', 'co', '%'); bindS('temp', 'temp'); bindS('blur', 'blur', 'px');
+
+        compareBtn.onmousedown = () => { 
+            ctx.clearRect(0,0,cvs.width,cvs.height);
+            ctx.drawImage(original, 0, 0); 
+        };
+        compareBtn.onmouseup = compareBtn.onmouseleave = () => render();
+
+        btnUndo.onclick = undo;
+        document.getElementById('btn-reset').onclick = () => { 
+            if(confirm("重置所有修改？")) { resetState(true); render(); pushHistory("智慧重置"); }
+        };
+        function resetState(full = false) { 
+            state.br = 100; state.co = 100; state.temp = 0; state.blur = 0; state.tool = 'none';
+            if (full) baseImage = original;
+            syncUI(); 
+        }
+
+        btnSave.onclick = () => { 
+            const a = document.createElement('a'); a.href = cvs.toDataURL('image/png'); a.download = 'VisionStudio_Pro.png'; a.click(); 
+        };
+    </script>
+</body>
+</html>
