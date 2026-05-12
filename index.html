@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>專案導覽選單</title>
+    <style>
+        /* 全域樣式設定 */
+        :root {
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+            --primary-color: #2d3436;
+            --accent-color: #0984e3;
+            --text-color: #636e72;
+            --shadow: 0 10px 20px rgba(0,0,0,0.05);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--primary-color);
+        }
+
+        /* 容器設計 */
+        .container {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+            transition: transform 0.3s ease;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 30px;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        /* 按鈕群組 */
+        .nav-links {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .btn {
+            display: block;
+            padding: 16px 24px;
+            text-decoration: none;
+            color: var(--primary-color);
+            background-color: #fff;
+            border: 1.5px solid #eee;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        /* 滑鼠懸停效果 */
+        .btn:hover {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+            background-color: rgba(9, 132, 227, 0.04);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(9, 132, 227, 0.15);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        /* 頁尾小字 */
+        .footer {
+            margin-top: 30px;
+            font-size: 12px;
+            color: var(--text-color);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>專案目錄</h1>
+        
+        <div class="nav-links">
+            <a href="2048-6.html" class="btn">2048 經典遊戲</a>
+            <a href="aiphoto-6.html" class="btn">AI 智慧相簿</a>
+            <a href="youbike-6.html" class="btn">YouBike 即時資訊系統</a>
+        </div>
+
+        <div class="footer">
+            選擇一個項目以開始
+        </div>
+    </div>
+
+    <script>
+        // 基本互動邏輯
+        document.querySelectorAll('.btn').forEach(button => {
+            button.addEventListener('click', function(e) {
+                // 可以在這裡加入點擊後的淡出動畫或邏輯
+                console.log('正在導覽至: ' + this.getAttribute('href'));
+            });
+        });
+    </script>
+</body>
+</html>
